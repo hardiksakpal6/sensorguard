@@ -105,3 +105,15 @@ def test_scores_bounded(client, raw):
 
 def test_empty_request_rejected(client):
     assert client.post("/score", json={"readings": []}).status_code == 422
+
+
+# ---------- Dashboard ----------
+
+def test_dashboard_is_self_contained():
+    """The dashboard must not depend on a CDN for its charts (blocked by
+    ad-blockers / offline use) — Chart.js is bundled in dashboard/vendor/."""
+    html = (ROOT / "dashboard" / "index.html").read_text(encoding="utf-8")
+    assert '<script src="vendor/chart.umd.js"></script>' in html
+    assert "cdnjs.cloudflare.com" not in html
+    assert (ROOT / "dashboard" / "vendor" / "chart.umd.js").stat().st_size > 100_000
+    assert (ROOT / "dashboard" / "payload.js").exists()

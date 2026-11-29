@@ -6,7 +6,7 @@
 <title>SensorGuard — Anomaly Monitor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<script src="vendor/chart.umd.js"></script>
 <style>
   :root{
     --bg:#10141A;
@@ -111,6 +111,8 @@
   .note b{color:var(--text);font-weight:500;}
   .note code{font-family:'IBM Plex Mono',monospace;font-size:11.5px;background:var(--panel-2);padding:1px 5px;border-radius:4px;color:var(--accent);}
 
+  .chart-error{padding:28px 16px;border:1px dashed var(--border);border-radius:8px;color:var(--watch);
+    font-family:'IBM Plex Mono',monospace;font-size:12px;text-align:center;margin-bottom:8px;}
   footer{color:var(--muted);font-size:11px;text-align:center;margin-top:26px;font-family:'IBM Plex Mono',monospace;line-height:1.7;}
   footer a{color:var(--accent);text-decoration:none;}
 
@@ -223,12 +225,13 @@ if(anyFlaggedNow){
 }
 
 // ---- Incident band plugin (shared by both charts) ----
+const toTime = (s) => new Date(String(s).replace(' ', 'T')).getTime();
 function nearestIndex(ts){
-  const t = new Date(ts).getTime();
+  const t = toTime(ts);
   let lo=0, hi=labels.length-1;
   while(lo<hi){
     const mid=(lo+hi)>>1;
-    if(new Date(labels[mid]).getTime() < t) lo=mid+1; else hi=mid;
+    if(toTime(labels[mid]) < t) lo=mid+1; else hi=mid;
   }
   return lo;
 }
@@ -257,6 +260,36 @@ const commonX = {
   grid:{ color:gridColor, display:false },
 };
 
+// ---- Event list ----
+const eventsList = document.getElementById('eventsList');
+D.windows.forEach(([a,b], i) => {
+  const row = document.createElement('div');
+  row.className = 'event-row';
+  row.innerHTML = `<span class="event-dot"></span><span class="event-label">Incident ${i+1}</span><span class="event-range">${a.slice(0,16)} → ${b.slice(0,16)}</span>`;
+  eventsList.appendChild(row);
+});
+
+// ---- Metrics tiles ----
+const m = D.metrics;
+const tiles = [
+  { label:'Ensemble ROC-AUC', value:(m.ensemble_roc_auc*100).toFixed(1)+'%', cls:'good' },
+  { label:'Incident Window Recall', value:(m.incident_window_recall*100).toFixed(0)+'%', cls:'good' },
+  { label:'Point Precision', value:(m.ensemble_point_precision*100).toFixed(1)+'%', cls:'' },
+  { label:'Point Recall', value:(m.ensemble_point_recall*100).toFixed(1)+'%', cls:'' },
+  { label:'Point F1', value:(m.ensemble_point_f1*100).toFixed(1)+'%', cls:'' },
+  { label:'Total Readings', value:D.meta.n_points_total.toLocaleString(), cls:'' },
+  { label:'Flagged Points', value:m.n_flagged_points, cls:'warn' },
+];
+const grid = document.getElementById('metricsGrid');
+tiles.forEach(t => {
+  const el = document.createElement('div');
+  el.className = 'metric-tile';
+  el.innerHTML = `<div class="metric-value ${t.cls}">${t.value}</div><div class="metric-label">${t.label}</div>`;
+  grid.appendChild(el);
+});
+
+// ---- Charts (drawn last so the list and metrics above always render) ----
+function drawCharts(){
 new Chart(document.getElementById('trendChart'), {
   type:'line',
   data:{ labels, datasets:[
@@ -309,34 +342,20 @@ new Chart(document.getElementById('scoreChart'), {
   },
   plugins:[incidentBands]
 });
+}
 
-// ---- Event list ----
-const eventsList = document.getElementById('eventsList');
-D.windows.forEach(([a,b], i) => {
-  const row = document.createElement('div');
-  row.className = 'event-row';
-  row.innerHTML = `<span class="event-dot"></span><span class="event-label">Incident ${i+1}</span><span class="event-range">${a.slice(0,16)} → ${b.slice(0,16)}</span>`;
-  eventsList.appendChild(row);
-});
-
-// ---- Metrics tiles ----
-const m = D.metrics;
-const tiles = [
-  { label:'Ensemble ROC-AUC', value:(m.ensemble_roc_auc*100).toFixed(1)+'%', cls:'good' },
-  { label:'Incident Window Recall', value:(m.incident_window_recall*100).toFixed(0)+'%', cls:'good' },
-  { label:'Point Precision', value:(m.ensemble_point_precision*100).toFixed(1)+'%', cls:'' },
-  { label:'Point Recall', value:(m.ensemble_point_recall*100).toFixed(1)+'%', cls:'' },
-  { label:'Point F1', value:(m.ensemble_point_f1*100).toFixed(1)+'%', cls:'' },
-  { label:'Total Readings', value:m.n_flagged_points ? D.meta.n_points_total.toLocaleString() : '—', cls:'' },
-  { label:'Flagged Points', value:m.n_flagged_points, cls:'warn' },
-];
-const grid = document.getElementById('metricsGrid');
-tiles.forEach(t => {
-  const el = document.createElement('div');
-  el.className = 'metric-tile';
-  el.innerHTML = `<div class="metric-value ${t.cls}">${t.value}</div><div class="metric-label">${t.label}</div>`;
-  grid.appendChild(el);
-});
+try {
+  if (typeof Chart === 'undefined') throw new Error('Chart.js not loaded');
+  drawCharts();
+} catch (err) {
+  console.error(err);
+  document.querySelectorAll('canvas').forEach(c => {
+    const note = document.createElement('div');
+    note.className = 'chart-error';
+    note.textContent = 'Chart could not be drawn — keep dashboard/index.html, payload.js and the vendor/ folder together, then reload.';
+    c.replaceWith(note);
+  });
+}
 </script>
 </body>
 </html>

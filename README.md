@@ -129,8 +129,9 @@ uvicorn api.main:app --reload
 docker compose up --build
 ```
 
-**View the dashboard:** open `dashboard/index.html` in a browser. It's a static
-snapshot of the last training run.
+**View the dashboard:** open `dashboard/index.html` in a browser (works offline —
+Chart.js is bundled in `dashboard/vendor/`). It's a static snapshot of the last
+training run.
 
 ## API
 
@@ -213,7 +214,7 @@ saved models are only guaranteed to load with the version that wrote them.
 Data: [Numenta Anomaly Benchmark](https://github.com/numenta/NAB) —
 `realKnownCause/machine_temperature_system_failure.csv`, included unmodified
 under NAB's AGPL-3.0 license (details in [data/README.md](data/README.md)).
-Code: [MIT](LICENSE).
+Code: [MIT](LICENSE). Bundled third-party: [Chart.js](https://www.chartjs.org) (MIT, `dashboard/vendor/`).
 
 ## Author
 
