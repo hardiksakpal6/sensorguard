@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SensorGuard — Anomaly Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#10141A;
+    --panel:#171D25;
+    --panel-2:#1C232D;
+    --border:#262E3A;
+    --text:#E7ECF2;
+    --muted:#7E8B99;
+    --ok:#3ED598;
+    --watch:#F5B94D;
+    --alarm:#F2545B;
+    --accent:#5C8DFF;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1200px 600px at 10% -10%, rgba(92,141,255,0.08), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:'IBM Plex Sans', -apple-system, sans-serif;
+    -webkit-font-smoothing:antialiased;
+    padding:20px 14px 60px;
+  }
+  .mono{font-family:'IBM Plex Mono', monospace;}
+  .wrap{max-width:1040px;margin:0 auto;}
+
+  /* ---- Top bar ---- */
+  .topbar{
+    display:flex;flex-wrap:wrap;gap:12px;
+    align-items:center;justify-content:space-between;
+    padding-bottom:18px;margin-bottom:20px;
+    border-bottom:1px solid var(--border);
+  }
+  .brand{display:flex;align-items:center;gap:10px;}
+  .brand-mark{
+    width:10px;height:10px;border-radius:2px;
+    background:var(--ok);
+    box-shadow:0 0 12px rgba(62,213,152,0.7);
+    animation:pulse 2.4s ease-in-out infinite;
+  }
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.45;}}
+  .brand-text{font-family:'IBM Plex Mono',monospace;font-weight:600;letter-spacing:0.14em;font-size:14px;}
+  .brand-text span{color:var(--muted);font-weight:400;letter-spacing:0.05em;}
+  .status-cluster{display:flex;gap:18px;flex-wrap:wrap;align-items:center;}
+  .status-item{font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--muted);}
+  .status-item b{color:var(--text);font-weight:500;}
+  .pill{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.06em;
+    padding:5px 10px;border-radius:20px;border:1px solid var(--border);
+    color:var(--ok);background:rgba(62,213,152,0.08);
+  }
+
+  h1{font-size:20px;margin:0 0 4px;font-weight:600;}
+  .subtitle{color:var(--muted);font-size:13px;margin:0 0 22px;max-width:640px;line-height:1.5;}
+
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:20px;
+    margin-bottom:18px;
+  }
+  .panel-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px;flex-wrap:wrap;gap:8px;}
+  .panel-title{font-size:13px;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);font-weight:600;}
+  .panel-meta{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);}
+
+  canvas{max-width:100%;}
+
+  /* ---- Event strip ---- */
+  .events{display:flex;flex-direction:column;gap:8px;margin-top:6px;}
+  .event-row{
+    display:flex;align-items:center;gap:10px;
+    font-family:'IBM Plex Mono',monospace;font-size:11.5px;
+    padding:7px 10px;border-radius:6px;background:var(--panel-2);
+    border:1px solid var(--border);
+  }
+  .event-dot{width:7px;height:7px;border-radius:50%;background:var(--alarm);flex-shrink:0;}
+  .event-label{color:var(--text);min-width:90px;}
+  .event-range{color:var(--muted);}
+
+  /* ---- Metrics grid ---- */
+  .metrics-grid{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));
+    gap:1px;background:var(--border);border:1px solid var(--border);
+    border-radius:10px;overflow:hidden;
+  }
+  .metric-tile{background:var(--panel);padding:16px 14px;}
+  .metric-value{font-family:'IBM Plex Mono',monospace;font-size:21px;font-weight:600;}
+  .metric-label{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:0.06em;margin-top:4px;}
+  .metric-value.good{color:var(--ok);}
+  .metric-value.warn{color:var(--watch);}
+
+  /* ---- Architecture ---- */
+  .flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-family:'IBM Plex Mono',monospace;font-size:11.5px;}
+  .flow-step{
+    background:var(--panel-2);border:1px solid var(--border);border-radius:7px;
+    padding:9px 12px;color:var(--text);white-space:nowrap;
+  }
+  .flow-arrow{color:var(--muted);}
+  .note{color:var(--muted);font-size:12.5px;line-height:1.6;margin-top:14px;}
+  .note b{color:var(--text);font-weight:500;}
+  .note code{font-family:'IBM Plex Mono',monospace;font-size:11.5px;background:var(--panel-2);padding:1px 5px;border-radius:4px;color:var(--accent);}
+
+  footer{color:var(--muted);font-size:11px;text-align:center;margin-top:26px;font-family:'IBM Plex Mono',monospace;line-height:1.7;}
+  footer a{color:var(--accent);text-decoration:none;}
+
+  @media (max-width:640px){
+    h1{font-size:18px;}
+    .metrics-grid{grid-template-columns:repeat(2,1fr);}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <div class="brand-text">SENSORGUARD <span>/ process monitor</span></div>
+    </div>
+    <div class="status-cluster">
+      <div class="pill" id="statusPill">● NOMINAL</div>
+      <div class="status-item">ASSET <b id="assetName">—</b></div>
+      <div class="status-item">THRESHOLD <b id="thresholdVal">—</b></div>
+    </div>
+  </div>
+
+  <h1>Internal Component Temperature — Unit 07</h1>
+  <p class="subtitle" id="rangeText">Loading historical trend…</p>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Sensor Trend — 79 Day Historian View</div>
+      <div class="panel-meta" id="cadenceText">—</div>
+    </div>
+    <canvas id="trendChart" height="150"></canvas>
+
+    <div class="panel-head" style="margin-top:22px;">
+      <div class="panel-title">Anomaly Score (Ensemble)</div>
+      <div class="panel-meta">threshold = 99th pct of normal-operation scores</div>
+    </div>
+    <canvas id="scoreChart" height="70"></canvas>
+
+    <div class="events" id="eventsList"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Detection Performance vs. Ground Truth</div>
+      <div class="panel-meta">4 documented incidents, Dec 2013 – Feb 2014</div>
+    </div>
+    <div class="metrics-grid" id="metricsGrid"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title" style="margin-bottom:14px;">How Scoring Works</div>
+    <div class="flow">
+      <div class="flow-step">Raw reading</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">Rolling stats + rate-of-change (15 features)</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">Isolation Forest</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">Autoencoder recon. error</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">Ensemble score</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step" style="border-color:var(--alarm);color:var(--alarm);">Alert</div>
+    </div>
+    <p class="note">
+      Both models are trained <b>only on periods confirmed normal</b> — the four incident
+      windows shown above are held out from training and used solely to calibrate the
+      alert threshold and evaluate detection. This mirrors how a plant would validate a
+      monitor against a handful of historical incident logs before trusting it on the floor.
+      Point-level precision/recall look modest because the labeled incident windows span
+      many hours while only the acute portion reads as anomalous — <code>Incident Window
+      Recall</code> (did the monitor flag at least one point inside every real incident) is
+      the more operationally relevant number.
+    </p>
+  </div>
+
+  <footer>
+    Source: NAB (Numenta Anomaly Benchmark), realKnownCause/machine_temperature_system_failure.csv<br/>
+    Model: Isolation Forest + PyTorch Autoencoder ensemble · Served via FastAPI · Tracked with MLflow
+  </footer>
+
+</div>
+
+<script src="payload.js"></script>
+<script>
+const D = SENSORGUARD_DATA;
+const trend = D.trend;
+const labels = trend.map(r => r.timestamp);
+const values = trend.map(r => r.value);
+const scores = trend.map(r => r.ensemble_score);
+const flaggedPts = trend.map(r => r.flagged ? r.value : null);
+const flaggedScorePts = trend.map(r => r.flagged ? r.ensemble_score : null);
+
+document.getElementById('assetName').textContent = D.meta.asset;
+document.getElementById('thresholdVal').textContent = D.thresholds.ensemble.toFixed(3);
+document.getElementById('cadenceText').textContent =
+  D.meta.n_points_total.toLocaleString() + ' raw readings · displayed at ' + D.meta.cadence_minutes_display + 'min resolution';
+document.getElementById('rangeText').textContent =
+  D.meta.start.slice(0,10) + ' → ' + D.meta.end.slice(0,10) +
+  ' · 5-minute sensor cadence · ' + D.meta.n_incidents + ' documented incidents in range';
+
+const anyFlaggedNow = trend[trend.length-1].flagged === 1;
+const pill = document.getElementById('statusPill');
+if(anyFlaggedNow){
+  pill.textContent = '● INCIDENT WINDOW';
+  pill.style.color = 'var(--alarm)';
+  pill.style.background = 'rgba(242,84,91,0.1)';
+}
+
+// ---- Incident band plugin (shared by both charts) ----
+function nearestIndex(ts){
+  const t = new Date(ts).getTime();
+  let lo=0, hi=labels.length-1;
+  while(lo<hi){
+    const mid=(lo+hi)>>1;
+    if(new Date(labels[mid]).getTime() < t) lo=mid+1; else hi=mid;
+  }
+  return lo;
+}
+const bandRanges = D.windows.map(([a,b]) => [nearestIndex(a), nearestIndex(b)]);
+
+const incidentBands = {
+  id:'incidentBands',
+  beforeDatasetsDraw(chart){
+    const {ctx, chartArea:{top,bottom}, scales:{x}} = chart;
+    ctx.save();
+    bandRanges.forEach(([i0,i1]) => {
+      const x0 = x.getPixelForValue(i0);
+      const x1 = x.getPixelForValue(Math.max(i1,i0+1));
+      ctx.fillStyle = 'rgba(242,84,91,0.10)';
+      ctx.fillRect(x0, top, Math.max(x1-x0,2), bottom-top);
+    });
+    ctx.restore();
+  }
+};
+
+const gridColor = 'rgba(126,139,153,0.12)';
+const commonX = {
+  type:'category',
+  ticks:{ color:'#7E8B99', maxTicksLimit:8, maxRotation:0, font:{family:"'IBM Plex Mono', monospace", size:10},
+          callback:(v,i)=>{ const d=new Date(labels[v].replace(' ','T')); return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'}); } },
+  grid:{ color:gridColor, display:false },
+};
+
+new Chart(document.getElementById('trendChart'), {
+  type:'line',
+  data:{ labels, datasets:[
+    { label:'Temperature', data:values, borderColor:'#5C8DFF', backgroundColor:'rgba(92,141,255,0.08)',
+      fill:true, borderWidth:1.6, pointRadius:0, tension:0.15 },
+    { label:'Flagged', data:flaggedPts, borderColor:'transparent', backgroundColor:'#F2545B',
+      pointRadius:3.5, pointHoverRadius:5, showLine:false }
+  ]},
+  options:{
+    responsive:true, animation:{duration:600},
+    interaction:{mode:'index', intersect:false},
+    plugins:{
+      legend:{display:false},
+      tooltip:{
+        backgroundColor:'#1C232D', borderColor:'#262E3A', borderWidth:1,
+        titleFont:{family:"'IBM Plex Mono', monospace", size:11},
+        bodyFont:{family:"'IBM Plex Mono', monospace", size:11},
+        callbacks:{ label:(c)=> c.dataset.label==='Flagged' && c.raw===null ? null : `${c.dataset.label}: ${Number(c.raw).toFixed(2)}` }
+      }
+    },
+    scales:{
+      x: commonX,
+      y:{ ticks:{ color:'#7E8B99', font:{family:"'IBM Plex Mono', monospace", size:10} },
+          grid:{ color:gridColor }, title:{display:true, text:'Temperature (sensor units)', color:'#7E8B99', font:{size:10}} }
+    }
+  },
+  plugins:[incidentBands]
+});
+
+new Chart(document.getElementById('scoreChart'), {
+  type:'line',
+  data:{ labels, datasets:[
+    { label:'Anomaly score', data:scores, borderColor:'#F5B94D', backgroundColor:'rgba(245,185,77,0.10)',
+      fill:true, borderWidth:1.3, pointRadius:0, tension:0.15 },
+    { label:'Flagged', data:flaggedScorePts, borderColor:'transparent', backgroundColor:'#F2545B',
+      pointRadius:3, pointHoverRadius:4.5, showLine:false }
+  ]},
+  options:{
+    responsive:true, animation:{duration:600},
+    interaction:{mode:'index', intersect:false},
+    plugins:{
+      legend:{display:false},
+      tooltip:{ backgroundColor:'#1C232D', borderColor:'#262E3A', borderWidth:1,
+        titleFont:{family:"'IBM Plex Mono', monospace", size:11}, bodyFont:{family:"'IBM Plex Mono', monospace", size:11} }
+    },
+    scales:{
+      x: {...commonX, ticks:{...commonX.ticks, maxTicksLimit:6}},
+      y:{ min:0, max:1, ticks:{ color:'#7E8B99', font:{family:"'IBM Plex Mono', monospace", size:10} }, grid:{ color:gridColor } }
+    }
+  },
+  plugins:[incidentBands]
+});
+
+// ---- Event list ----
+const eventsList = document.getElementById('eventsList');
+D.windows.forEach(([a,b], i) => {
+  const row = document.createElement('div');
+  row.className = 'event-row';
+  row.innerHTML = `<span class="event-dot"></span><span class="event-label">Incident ${i+1}</span><span class="event-range">${a.slice(0,16)} → ${b.slice(0,16)}</span>`;
+  eventsList.appendChild(row);
+});
+
+// ---- Metrics tiles ----
+const m = D.metrics;
+const tiles = [
+  { label:'Ensemble ROC-AUC', value:(m.ensemble_roc_auc*100).toFixed(1)+'%', cls:'good' },
+  { label:'Incident Window Recall', value:(m.incident_window_recall*100).toFixed(0)+'%', cls:'good' },
+  { label:'Point Precision', value:(m.ensemble_point_precision*100).toFixed(1)+'%', cls:'' },
+  { label:'Point Recall', value:(m.ensemble_point_recall*100).toFixed(1)+'%', cls:'' },
+  { label:'Point F1', value:(m.ensemble_point_f1*100).toFixed(1)+'%', cls:'' },
+  { label:'Total Readings', value:m.n_flagged_points ? D.meta.n_points_total.toLocaleString() : '—', cls:'' },
+  { label:'Flagged Points', value:m.n_flagged_points, cls:'warn' },
+];
+const grid = document.getElementById('metricsGrid');
+tiles.forEach(t => {
+  const el = document.createElement('div');
+  el.className = 'metric-tile';
+  el.innerHTML = `<div class="metric-value ${t.cls}">${t.value}</div><div class="metric-label">${t.label}</div>`;
+  grid.appendChild(el);
+});
+</script>
+</body>
+</html>

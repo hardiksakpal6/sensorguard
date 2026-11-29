@@ -1,0 +1,11 @@
+# Runtime dependencies — training + serving. Requires Python 3.12+.
+# scikit-learn and joblib are pinned exactly: the saved models in models/
+# were serialized with these versions and must be loaded with the same ones.
+numpy==2.5.3
+pandas==3.0.5
+scikit-learn==1.9.1
+joblib==1.6.0
+torch>=2.6
+fastapi==0.165.0
+pydantic==2.13.5
+uvicorn[standard]==0.54.0

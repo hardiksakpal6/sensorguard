@@ -1,0 +1,11 @@
+{
+  "if_roc_auc": 0.8696853267397155,
+  "ae_roc_auc": 0.8506548764132681,
+  "ensemble_roc_auc": 0.8696994001696928,
+  "ensemble_point_precision": 0.4368131868131868,
+  "ensemble_point_recall": 0.0701058201058201,
+  "ensemble_point_f1": 0.12082066869300911,
+  "incident_window_recall": 1.0,
+  "n_flagged_points": 364,
+  "n_incident_windows": 4
+}
