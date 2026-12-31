@@ -10,9 +10,10 @@ An end-to-end anomaly detection system for industrial process monitoring:
 **real sensor data → feature engineering → ensemble model → REST API → Docker → monitoring dashboard**,
 with experiment tracking, tests and CI.
 
-It detected **all 4 documented incidents** in a real industrial machine's
-temperature history — including the sharp temperature surge hours before a
-catastrophic failure — while staying silent during normal operation.
+It flagged **all 4 labelled incidents** in a real industrial machine's
+temperature history. For the final failure, the first alert came about 13 hours
+before the labelled time. It also raises false alarms: 205 of its 364 flags fall
+outside the labelled windows.
 
 ![SensorGuard dashboard](docs/dashboard.png)
 
