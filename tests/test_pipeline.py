@@ -90,8 +90,9 @@ def test_normal_operation_not_flagged(client, raw):
     assert sum(p["flagged"] for p in last_100) == 0
 
 
-def test_pre_failure_spike_is_flagged(client, raw):
-    """The Feb 9 2014 temperature surge right before the documented failure."""
+def test_temperature_surge_is_flagged(client, raw):
+    """The sharp Feb 9 2014 temperature surge, inside the last incident window
+    (about 21 hours after the labelled failure time)."""
     res = client.post("/score", json={"readings": window(raw, "2014-02-09 14:00:00")})
     flagged = [p for p in res.json()["results"] if p["flagged"]]
     assert any(p["timestamp"].startswith("2014-02-09T12:00") for p in flagged)
